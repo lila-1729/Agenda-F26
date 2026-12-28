@@ -1,6 +1,6 @@
 # Agenda-F26
 
-A Python script generates an inlay for the FREITAG F26 AGENDA. It includes a cover, the calendar and a task page. 
+A Python script generates an inlay for the FREITAG F26 AGENDA. It includes a cover, the calendar, task pages and lined pages for thoughts.
 
 ## Setup
 
@@ -37,19 +37,20 @@ The calendar always starts on a Monday and ends on a Sunday. Up to three more
 weeks are added after the end date, so that it fills the front and back of its
 last leaf.
 
-The cover, the calendar and the Tasks pages each start on a new leaf, so you can
+The cover, the calendar, the Tasks pages and the Thoughts pages each start on a new leaf, so you can
 tear out old pages of one section without losing pages of another. For this, the
 back of the cover is blank.
 
-### Number of Tasks pages
+### Number of Tasks and Thoughts pages
 
 ```
-python agenda.py 2028 --tasks 10
+python agenda.py 2028 --tasks 10 --thoughts 10
 ```
 
-The default is 5. The script uses between one page less and two pages more than
-you ask for, so that the last sheet is full. A full year with the default setting
-has 6 Tasks pages and needs 9 A4 sheets.
+The default is 5 for each. Tasks pages are rounded up to an even number. For
+Thoughts, the script uses between one page less and two pages more than you ask
+for, so that the last sheet is full. A full year with the default settings has 6
+Tasks pages and 4 Thoughts pages, and needs 10 A4 sheets.
 
 ## Print
 

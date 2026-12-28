@@ -3,20 +3,22 @@
 Usage:   python agenda.py 2028                      a full year
          python agenda.py 2027-08-01 2028-07-31     any range of dates
          python agenda.py 2028 --tasks 10           more Tasks pages
+         python agenda.py 2028 --thoughts 10        more Thoughts pages
          python agenda.py 2028 --logo black         logo on a black background
 
 Output:  Agenda_2028.pdf        all pages in reading order, at page size
          Agenda_2028_print.pdf  booklet on A4 landscape, in printing order
 
-Order:   cover, calendar, Tasks pages
+Order:   cover, calendar, Tasks pages, Thoughts pages
 
 The range is extended to whole weeks (Monday to Sunday). A leaf holds four weeks
 (two on each side), so up to three more weeks are added to fill the last leaf.
 
 Every section starts on a new leaf (a right page), so that its pages can be torn
 out without losing pages of another section. The back of the cover is blank. An
-A4 sheet holds 4 pages, and the number of Tasks pages is adjusted to fill the
-last sheet (from one page less than asked for to two more).
+A4 sheet holds 4 pages. The number of Tasks pages is rounded up to whole leaves,
+and the number of Thoughts pages is adjusted to fill the last sheet (from one
+page less than asked for to two more).
 
 Print the second file at 100 % (actual size), double-sided, flipped on the
 SHORT edge. Keep the sheets stacked, fold them in the middle, cut along the line.
@@ -55,7 +57,8 @@ COLUMN_GAP = 3
 COLUMN_W = (PAGE_W - MARGIN_INNER - MARGIN_OUTER - COLUMN_GAP) / 2
 LINE_H = 4
 LINES_PER_DAY = 6
-DATE_W = 12             # width of the date area, writing lines start after it
+DATE_W = 9.3            # width of the date area, writing lines start after it
+DATE_INDENT = 0         # left edge of a day within its column
 TASK_INDENT = 4
 CIRCLE_R = 0.93
 COVER_TOP = 55          # top of the year on the cover
@@ -72,8 +75,10 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 WEEKS_PER_PAGE = 2
 WEEKS_PER_LEAF = 2 * WEEKS_PER_PAGE     # front and back
+PAGES_PER_LEAF = 2
 PAGES_PER_SHEET = 4
-TASK_PAGES = 5          # wanted number, adjusted to fill the last sheet
+TASK_PAGES = 5          # wanted number, rounded up to whole leaves
+THOUGHT_PAGES = 5       # wanted number, adjusted to fill the last sheet
 A4_W, A4_H = 297, 210
 
 
@@ -96,7 +101,7 @@ class Page:
     def circle(self, x, y):
         """Circle with its left edge at x, centred on y."""
         self.pdf.setLineWidth(CIRCLE_WIDTH)
-        self.pdf.setStrokeGray(0)
+        self.pdf.setStrokeGray(LINE_GREY)
         self.pdf.circle(*self.pos(x + CIRCLE_R + 0.09, y), CIRCLE_R * mm)
 
     def text(self, x, y, text, font, size):
@@ -142,14 +147,15 @@ def calendar(first_monday):
             for i, weekday in enumerate(WEEKDAYS):
                 day = first_monday + datetime.timedelta(weeks=week, days=i)
                 y = MARGIN_TOP + i * day_h
-                page.line(x, x + COLUMN_W, y)
+                page.line(x + DATE_INDENT, x + COLUMN_W, y)
                 for k in range(1, LINES_PER_DAY):
                     page.line(x + DATE_W, x + COLUMN_W, y + k * LINE_H)
-                page.text(x, y + 3.4, MONTHS[day.month - 1], "Bold", 8)
-                page.text(x, y + 9, f"{day.day:02d}", "Date", 18)
-                page.circle(x, y + 11.67)
-                page.text(x + 2.8, y + 12.6, weekday, "Light", 8)
-            page.line(x, x + COLUMN_W, MARGIN_TOP + 7 * day_h)
+                page.text(x + DATE_INDENT, y + 3.4, MONTHS[day.month - 1], "Bold", 8)
+                page.text(x + DATE_INDENT, y + 9, f"{day.day:02d}", "Date", 18)
+                page.text(x + DATE_INDENT, y + 12.6, weekday, "Light", 8)
+                # Below the weekday, on the height of a writing line
+                page.circle(x + DATE_INDENT, y + 4 * LINE_H - CIRCLE_R)
+            page.line(x + DATE_W, x + COLUMN_W, MARGIN_TOP + 7 * day_h)
     return draw
 
 
@@ -159,6 +165,12 @@ def draw_tasks(page):
             y = MARGIN_TOP + k * LINE_H
             page.circle(x, y + LINE_H / 2)
             page.line(x + TASK_INDENT, x + COLUMN_W, y + LINE_H)
+
+
+def draw_thoughts(page):
+    left, right = page.columns[0], page.columns[1] + COLUMN_W
+    for k in range(1, 7 * LINES_PER_DAY + 1):
+        page.line(left, right, MARGIN_TOP + k * LINE_H)
 
 
 def draw_blank(page):
@@ -173,10 +185,10 @@ def whole_weeks(start, end):
     return monday, weeks
 
 
-def fitting_tasks(other_pages, wanted):
-    """Number of Tasks pages that fills the last sheet."""
-    tasks = max(wanted - 1, 0)
-    return tasks + -(other_pages + tasks) % PAGES_PER_SHEET
+def fitting_thoughts(other_pages, wanted):
+    """Number of Thoughts pages that fills the last sheet."""
+    thoughts = max(wanted - 1, 0)
+    return thoughts + -(other_pages + thoughts) % PAGES_PER_SHEET
 
 
 def cover_label(start, end):
@@ -185,17 +197,20 @@ def cover_label(start, end):
     return f"{start.year}/{end.year % 100:02d}"
 
 
-def build_pages(start, end, wanted_tasks, logo_background):
+def build_pages(start, end, wanted_tasks, wanted_thoughts, logo_background):
     """Page 1 is the cover. Even pages are left pages, odd pages right pages."""
     monday, weeks = whole_weeks(start, end)
     pages = [cover(cover_label(start, end), logo_background), draw_blank]
     pages += [calendar(monday + datetime.timedelta(weeks=w))
               for w in range(0, weeks, WEEKS_PER_PAGE)]
-    tasks = fitting_tasks(len(pages), wanted_tasks)
+    tasks = wanted_tasks + -wanted_tasks % PAGES_PER_LEAF
+    pages += [draw_tasks] * tasks
+    thoughts = fitting_thoughts(len(pages), wanted_thoughts)
     last = monday + datetime.timedelta(weeks=weeks, days=-1)
     print(f"Calendar: {monday} to {last} ({weeks} weeks, {weeks // WEEKS_PER_PAGE} pages)")
     print(f"Tasks: {tasks} pages")
-    return pages + [draw_tasks] * tasks
+    print(f"Thoughts: {thoughts} pages")
+    return pages + [draw_thoughts] * thoughts
 
 
 def write_reading_order(pages, path, title):
@@ -257,16 +272,20 @@ def main():
                         help="a year, or a start and an end date as YYYY-MM-DD")
     parser.add_argument("--tasks", type=int, default=TASK_PAGES,
                         help=f"wanted number of Tasks pages (default {TASK_PAGES})")
+    parser.add_argument("--thoughts", type=int, default=THOUGHT_PAGES,
+                        help=f"wanted number of Thoughts pages (default {THOUGHT_PAGES})")
     parser.add_argument("--logo", choices=LOGO_FILES, default=LOGO,
                         help=f"background of the logo (default {LOGO})")
     args = parser.parse_args()
     if args.tasks < 0:
         parser.error("--tasks cannot be negative")
+    if args.thoughts < 0:
+        parser.error("--thoughts cannot be negative")
     start, end, name = parse_range(parser, args.range)
 
     for font, file in FONTS.items():
         pdfmetrics.registerFont(TTFont(font, str(file)))
-    pages = build_pages(start, end, args.tasks, args.logo)
+    pages = build_pages(start, end, args.tasks, args.thoughts, args.logo)
     title = f"Agenda {cover_label(start, end)}"
     reading = HERE / f"Agenda_{name}.pdf"
     booklet = HERE / f"Agenda_{name}_print.pdf"
