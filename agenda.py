@@ -62,7 +62,7 @@ LINE_WIDTH = 0.25
 LINE_GREY = 0.65
 CIRCLE_WIDTH = 0.4
 CUT_WIDTH = 0.25
-CUT_GREY = 0.5
+CUT_GREY = 0.8
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
