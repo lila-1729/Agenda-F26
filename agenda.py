@@ -153,8 +153,6 @@ def calendar(first_monday):
                 page.text(x + DATE_INDENT, y + 3.4, MONTHS[day.month - 1], "Bold", 8)
                 page.text(x + DATE_INDENT, y + 9, f"{day.day:02d}", "Date", 18)
                 page.text(x + DATE_INDENT, y + 12.6, weekday, "Light", 8)
-                # Below the weekday, on the height of a writing line
-                page.circle(x + DATE_INDENT, y + 4 * LINE_H - CIRCLE_R)
             page.line(x + DATE_W, x + COLUMN_W, MARGIN_TOP + 7 * day_h)
     return draw
 
