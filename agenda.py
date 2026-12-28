@@ -3,6 +3,7 @@
 Usage:   python agenda.py 2028                      a full year
          python agenda.py 2027-08-01 2028-07-31     any range of dates
          python agenda.py 2028 --tasks 10           more Tasks pages
+         python agenda.py 2028 --logo black         logo on a black background
 
 Output:  Agenda_2028.pdf        all pages in reading order, at page size
          Agenda_2028_print.pdf  booklet on A4 landscape, in printing order
@@ -30,7 +31,11 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 HERE = Path(__file__).resolve().parent
-LOGO = HERE / "Cover" / "freitag-logo-black.png"
+LOGO = "white"          # background of the logo: "white" or "black"
+LOGO_FILES = {
+    "white": HERE / "Cover" / "freitag-logo-white.png",
+    "black": HERE / "Cover" / "freitag-logo.png",
+}
 FONTS = {
     "Date": HERE / "fonts" / "SourceSerif4-Bold.ttf",
     "Year": HERE / "fonts" / "SourceSerif4Display-Bold.ttf",
@@ -96,7 +101,7 @@ class Page:
         self.pdf.drawString(*self.pos(x, y), text)
 
 
-def cover(label):
+def cover(label, logo_background):
     def draw(page):
         x = page.columns[0]
         # Year(s): the ink is exactly as wide as a column
@@ -108,16 +113,20 @@ def cover(label):
         scale = COLUMN_W / (right - left)
         baseline = COVER_TOP - top * scale
         page.text(x - left * scale, baseline, label, "Year", 1000 * scale * mm)
-        # Logo below: the letters are as wide as a column, (R) stands outside
-        with Image.open(LOGO) as logo:
+        # Logo below, as wide as a column
+        file = LOGO_FILES[logo_background]
+        with Image.open(file) as logo:
             width, height = logo.size
-            letters = logo.convert("L").crop((0, 0, 810, height))
-            ink = letters.point(lambda v: 255 if v < 128 else 0).getbbox()
-        scale_logo = COLUMN_W / (ink[2] - ink[0])
+            if logo_background == "white":  # measure the letters, (R) stands outside
+                letters = logo.convert("L").crop((0, 0, 810, height))
+                box = letters.point(lambda v: 255 if v < 128 else 0).getbbox()
+            else:                           # measure the whole black box
+                box = (0, 0, width, height)
+        scale_logo = COLUMN_W / (box[2] - box[0])
         logo_top = baseline + bottom * scale + 3.2
-        px, py = page.pos(x - ink[0] * scale_logo,
-                          logo_top + (height - ink[1]) * scale_logo)
-        page.pdf.drawImage(str(LOGO), px, py,
+        px, py = page.pos(x - box[0] * scale_logo,
+                          logo_top + (height - box[1]) * scale_logo)
+        page.pdf.drawImage(str(file), px, py,
                            width * scale_logo * mm, height * scale_logo * mm)
     return draw
 
@@ -168,10 +177,10 @@ def cover_label(start, end):
     return f"{start.year}/{end.year % 100:02d}"
 
 
-def build_pages(start, end, wanted_tasks):
+def build_pages(start, end, wanted_tasks, logo_background):
     """Page 1 is the cover. Even pages are left pages, odd pages right pages."""
     monday, weeks = whole_weeks(start, end)
-    pages = [cover(cover_label(start, end))]
+    pages = [cover(cover_label(start, end), logo_background)]
     pages += [calendar(monday + datetime.timedelta(weeks=w))
               for w in range(0, weeks, WEEKS_PER_PAGE)]
     tasks = fitting_tasks(len(pages), wanted_tasks)
@@ -240,6 +249,8 @@ def main():
                         help="a year, or a start and an end date as YYYY-MM-DD")
     parser.add_argument("--tasks", type=int, default=TASK_PAGES,
                         help=f"wanted number of Tasks pages (default {TASK_PAGES})")
+    parser.add_argument("--logo", choices=LOGO_FILES, default=LOGO,
+                        help=f"background of the logo (default {LOGO})")
     args = parser.parse_args()
     if args.tasks < 0:
         parser.error("--tasks cannot be negative")
@@ -247,7 +258,7 @@ def main():
 
     for font, file in FONTS.items():
         pdfmetrics.registerFont(TTFont(font, str(file)))
-    pages = build_pages(start, end, args.tasks)
+    pages = build_pages(start, end, args.tasks, args.logo)
     title = f"Agenda {cover_label(start, end)}"
     reading = HERE / f"Agenda_{name}.pdf"
     booklet = HERE / f"Agenda_{name}_print.pdf"
