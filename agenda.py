@@ -10,10 +10,13 @@ Output:  Agenda_2028.pdf        all pages in reading order, at page size
 
 Order:   cover, calendar, Tasks pages
 
-The range is extended to whole weeks (Monday to Sunday). A page holds two weeks,
-so an odd number of weeks gets one more week at the end. There are no blank
-pages: an A4 sheet holds 4 pages, and the number of Tasks pages is adjusted to
-fill the last sheet (from one page less than asked for to two more).
+The range is extended to whole weeks (Monday to Sunday). A leaf holds four weeks
+(two on each side), so up to three more weeks are added to fill the last leaf.
+
+Every section starts on a new leaf (a right page), so that its pages can be torn
+out without losing pages of another section. The back of the cover is blank. An
+A4 sheet holds 4 pages, and the number of Tasks pages is adjusted to fill the
+last sheet (from one page less than asked for to two more).
 
 Print the second file at 100 % (actual size), double-sided, flipped on the
 SHORT edge. Keep the sheets stacked, fold them in the middle, cut along the line.
@@ -68,6 +71,7 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 WEEKS_PER_PAGE = 2
+WEEKS_PER_LEAF = 2 * WEEKS_PER_PAGE     # front and back
 PAGES_PER_SHEET = 4
 TASK_PAGES = 5          # wanted number, adjusted to fill the last sheet
 A4_W, A4_H = 297, 210
@@ -157,16 +161,20 @@ def draw_tasks(page):
             page.line(x + TASK_INDENT, x + COLUMN_W, y + LINE_H)
 
 
+def draw_blank(page):
+    """Back of the cover, stays empty."""
+
+
 def whole_weeks(start, end):
-    """First Monday and number of weeks, so that the range fills whole pages."""
+    """First Monday and number of weeks, so that the range fills whole leaves."""
     monday = start - datetime.timedelta(days=start.weekday())
     weeks = (end - monday).days // 7 + 1
-    weeks += -weeks % WEEKS_PER_PAGE
+    weeks += -weeks % WEEKS_PER_LEAF
     return monday, weeks
 
 
 def fitting_tasks(other_pages, wanted):
-    """Number of Tasks pages that leaves no blank page on the last sheet."""
+    """Number of Tasks pages that fills the last sheet."""
     tasks = max(wanted - 1, 0)
     return tasks + -(other_pages + tasks) % PAGES_PER_SHEET
 
@@ -180,7 +188,7 @@ def cover_label(start, end):
 def build_pages(start, end, wanted_tasks, logo_background):
     """Page 1 is the cover. Even pages are left pages, odd pages right pages."""
     monday, weeks = whole_weeks(start, end)
-    pages = [cover(cover_label(start, end), logo_background)]
+    pages = [cover(cover_label(start, end), logo_background), draw_blank]
     pages += [calendar(monday + datetime.timedelta(weeks=w))
               for w in range(0, weeks, WEEKS_PER_PAGE)]
     tasks = fitting_tasks(len(pages), wanted_tasks)

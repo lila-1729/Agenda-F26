@@ -33,8 +33,13 @@ This creates two files:
 | `Agenda_2028.pdf` | All pages in reading order |
 | `Agenda_2028_print.pdf` | Booklet on A4, in printing order |
 
-The calendar always starts on a Monday and ends on a Sunday, and is extended to
-fill whole pages.
+The calendar always starts on a Monday and ends on a Sunday. Up to three more
+weeks are added after the end date, so that it fills the front and back of its
+last leaf.
+
+The cover, the calendar and the Tasks pages each start on a new leaf, so you can
+tear out old pages of one section without losing pages of another. For this, the
+back of the cover is blank.
 
 ### Number of Tasks pages
 
@@ -43,8 +48,8 @@ python agenda.py 2028 --tasks 10
 ```
 
 The default is 5. The script uses between one page less and two pages more than
-you ask for, so that the last sheet is full and there are no blank pages. A full
-year with the default setting has 4 Tasks pages and needs 8 A4 sheets.
+you ask for, so that the last sheet is full. A full year with the default setting
+has 6 Tasks pages and needs 9 A4 sheets.
 
 ## Print
 
